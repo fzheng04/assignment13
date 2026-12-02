@@ -58,3 +58,13 @@ class CalculationRead(BaseModel):
     b: float
     type: CalculationType
     result: float | None = None
+
+
+class EmailLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

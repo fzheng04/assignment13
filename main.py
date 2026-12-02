@@ -25,13 +25,16 @@ from app.schemas import (
 from app.calculation_factory import CalculationFactory
 from fastapi import Response
 from app.security import hash_password, verify_password
-
+from app.schemas import EmailLogin, Token
+from app.security import create_access_token, decode_access_token
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jwt.exceptions import InvalidTokenError
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI()
-
+bearer_scheme = HTTPBearer(auto_error=False)
 # Setup templates directory
 templates = Jinja2Templates(directory="templates")
 
@@ -131,6 +134,9 @@ async def divide_route(operation: OperationRequest):
         logger.error(f"Divide Operation Internal Error: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
 
+
+
+@app.post("/register", response_model=UserRead, status_code=201)
 @app.post("/users", response_model=UserRead, status_code=201, include_in_schema=False)
 @app.post("/users/register", response_model=UserRead, status_code=201)
 def create_user(
@@ -183,6 +189,65 @@ def login_user(
 
     return user
 
+
+@app.post("/login", response_model=Token)
+def jwt_login(
+    user_data: EmailLogin,
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter_by(
+        email=user_data.email
+    ).first()
+
+    if user is None or not verify_password(
+        user_data.password,
+        user.password_hash,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password",
+        )
+
+    access_token = create_access_token(user.id)
+
+    return Token(
+        access_token=access_token,
+        token_type="bearer",
+    )
+
+
+
+
+@app.get("/me", response_model=UserRead)
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required",
+        )
+
+    try:
+        payload = decode_access_token(credentials.credentials)
+        user_id = int(payload["sub"])
+
+    except (InvalidTokenError, ValueError, KeyError, TypeError):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+        )
+
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="User not found",
+        )
+
+    return user
 
 @app.get("/calculations", response_model=list[CalculationRead])
 def browse_calculations(db: Session = Depends(get_db)):
