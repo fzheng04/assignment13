@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register</title>
+</head>
+<body>
+    <h1>Register</h1>
+
+    <form id="register-form" novalidate>
+        <label for="username">Username</label>
+        <input type="text" id="username" required>
+        <br><br>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" required>
+        <br><br>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" required>
+        <br><br>
+
+        <label for="confirm-password">Confirm Password</label>
+        <input type="password" id="confirm-password" required>
+        <br><br>
+
+        <button type="submit">Register</button>
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <p>Already have an account? <a href="/login">Login</a></p>
+
+    <script>
+        const form = document.getElementById("register-form");
+        const message = document.getElementById("message");
+
+        form.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const username = document.getElementById("username").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+            const confirmPassword = document.getElementById("confirm-password").value;
+
+            message.style.color = "red";
+
+            if (!/^[a-zA-Z0-9_]{3,50}$/.test(username)) {
+                message.textContent = "Please enter a valid username.";
+                return;
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                message.textContent = "Please enter a valid email.";
+                return;
+            }
+
+            if (password.length < 8) {
+                message.textContent = "Password must be at least 8 characters.";
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                message.textContent = "Passwords do not match.";
+                return;
+            }
+
+            try {
+                const response = await fetch("/register", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        username,
+                        email,
+                        password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    message.style.color = "green";
+                    message.textContent = "Registration successful!";
+                    form.reset();
+                } else {
+                    message.textContent = data.error || "Registration failed.";
+                }
+            } catch (error) {
+                message.textContent = "Unable to connect to the server.";
+            }
+        });
+    </script>
+</body>
+</html>
